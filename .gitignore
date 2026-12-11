@@ -1,0 +1,17 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+
+# local env files (secrets)
+.env
+.env*.local
+
+# logs
+npm-debug.*
+*.log
+
+# OS / editor
+.DS_Store
+*.tsbuildinfo

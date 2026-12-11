@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-white font-outfit text-ink antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: #99a1af;
+  }
+  button {
+    @apply cursor-pointer;
+  }
+  button:disabled {
+    @apply cursor-not-allowed;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  /* Pressable's active:opacity-70 feedback */
+  .pressable {
+    @apply transition-opacity active:opacity-70;
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "donaijacargo",
+  "private": true,
+  "description": "D.O Naija Cargo — MERN web app. See README.md.",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "seed": "npm --prefix server run seed:products",
+    "test": "npm --prefix server test",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start"
+  }
+}
