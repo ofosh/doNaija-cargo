@@ -16,6 +16,29 @@ haulageRouter.use(requireAuth);
 
 const TRUCK_TYPES = ["flatbed", "tipper", "container", "lowbed"];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Optional pickup date as YYYY-MM-DD: today or later, at most a year ahead.
+ * "Today" is the user's local day, which can be one day behind the server's
+ * UTC date, so one day of slack is allowed.
+ */
+function parsePickupDate(value) {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    throw badRequest("Pickup date must be a date in the form YYYY-MM-DD.");
+  }
+  const date = value.trim();
+  const ms = Date.parse(`${date}T00:00:00Z`);
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== date) {
+    throw badRequest("Pickup date isn't a real date.");
+  }
+  const todayUtc = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+  if (ms < todayUtc - DAY_MS) throw badRequest("Pickup date can't be in the past.");
+  if (ms > todayUtc + 366 * DAY_MS) throw badRequest("Pickup date can't be more than a year ahead.");
+  return date;
+}
+
 haulageRouter.post("/", async (req, res) => {
   const data = req.body ?? {};
   if (!TRUCK_TYPES.includes(data.truckType)) {
@@ -25,6 +48,8 @@ haulageRouter.post("/", async (req, res) => {
     if (!isNonEmptyString(data[field])) throw badRequest(`${field} is required.`);
   }
 
+  const preferredDate = parsePickupDate(data.preferredDate);
+
   const request = await HaulageRequest.create({
     owner: req.user._id,
     truckType: data.truckType,
@@ -32,13 +57,13 @@ haulageRouter.post("/", async (req, res) => {
     dropoff: data.dropoff.trim(),
     description: data.description.trim(),
     weightRange: data.weightRange.trim(),
-    preferredDate: isNonEmptyString(data.preferredDate) ? data.preferredDate.trim() : null,
+    preferredDate,
   });
 
   // The app promises a call within 2 hours — make sure someone hears about it.
   await notifyOperators({
     title: "New haulage request",
-    body: `${request.truckType} · ${request.pickup} → ${request.dropoff} · ${request.weightRange}`,
+    body: `${request.truckType} · ${request.pickup} → ${request.dropoff} · ${request.weightRange}${preferredDate ? ` · pickup ${preferredDate}` : ""}`,
     data: { type: "haulage", requestId: request.id },
   });
 

@@ -69,6 +69,12 @@ async function signedInClient(email) {
   return call;
 }
 
+function assertNoSecrets(user) {
+  for (const key of ["passwordHash", "passwordReset", "tokenVersion", "googleId", "cart", "cartVersion", "_id", "__v"]) {
+    assert.equal(user[key], undefined, `user.${key} must never be sent to the client`);
+  }
+}
+
 describe("auth", () => {
   test("sign up, me, sign out, sign in", async () => {
     const call = await signedInClient("auth@example.com");
@@ -85,6 +91,15 @@ describe("auth", () => {
     assert.equal(bad.status, 401);
     const ok = await call("POST", "/auth/signin", { email: "AUTH@example.com", password: "password123" });
     assert.equal(ok.status, 200);
+    assertNoSecrets(ok.body.user);
+  });
+
+  test("sign-up and sign-in responses never include secrets", async () => {
+    const call = client();
+    const up = await call("POST", "/auth/signup", { fullName: "Sec Test", email: "sec@example.com", phone: "1", password: "password123" });
+    assert.equal(up.status, 201);
+    assertNoSecrets(up.body.user);
+    assert.match(up.body.user.id, /^[a-f0-9]{24}$/);
   });
 
   test("duplicate email and weak password are rejected", async () => {
@@ -214,6 +229,22 @@ describe("wallet & shop", () => {
     const call = await signedInClient("limits@example.com");
     assert.equal((await call("POST", "/wallet/topups", { amount: 50 })).status, 400);
     assert.equal((await call("POST", "/wallet/topups", { amount: 2_000_000 })).status, 400);
+  });
+});
+
+describe("haulage", () => {
+  const isoDay = (offsetDays) => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
+  const base = { truckType: "flatbed", pickup: "Apapa", dropoff: "Idu, Abuja", description: "Steel rods", weightRange: "1–5 tons" };
+
+  test("pickup date: optional, today or later, within a year, real dates only", async () => {
+    const call = await signedInClient("haulage@example.com");
+    assert.equal((await call("POST", "/haulage", base)).status, 201, "no date is fine");
+    assert.equal((await call("POST", "/haulage", { ...base, preferredDate: isoDay(0) })).status, 201, "today is fine");
+    assert.equal((await call("POST", "/haulage", { ...base, preferredDate: isoDay(30) })).status, 201, "future is fine");
+    assert.equal((await call("POST", "/haulage", { ...base, preferredDate: isoDay(-5) })).status, 400, "past is refused");
+    assert.equal((await call("POST", "/haulage", { ...base, preferredDate: isoDay(400) })).status, 400, "over a year is refused");
+    assert.equal((await call("POST", "/haulage", { ...base, preferredDate: "2030-02-30" })).status, 400, "impossible date");
+    assert.equal((await call("POST", "/haulage", { ...base, preferredDate: "next week" })).status, 400, "free text");
   });
 });
 
